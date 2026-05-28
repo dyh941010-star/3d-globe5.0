@@ -20,8 +20,8 @@
 
   .globe-wrapper {
     position: relative;
-    width: 400px;
-    height: 400px;
+    width: 500px;
+    height: 500px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -37,26 +37,41 @@
   #globe-2d-overlay { pointer-events: none; }
 
   .globe-popup {
-    position: absolute;
-    top: 0;
-    left: 0;
-    padding: 8px 14px;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.4px;
-    color: #dff6ff;
-    background: linear-gradient(135deg, rgba(8,22,40,0.92), rgba(6,14,28,0.82));
-    border: 1px solid rgba(90, 220, 255, 0.45);
-    border-radius: 12px;
-    box-shadow:
-      0 0 18px rgba(0, 200, 255, 0.18),
-      inset 0 0 16px rgba(0, 140, 255, 0.08);
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transform: translate(-50%, -120%);
-    backdrop-filter: blur(10px);
-  }
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  padding: 10px 16px;
+
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 1px;
+
+  color: #dff7ff;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(8,22,40,0.82),
+      rgba(5,10,20,0.72)
+    );
+
+  border: 1px solid rgba(120,220,255,.18);
+
+  border-radius: 14px;
+
+  box-shadow:
+    0 0 40px rgba(0,180,255,.08),
+    inset 0 0 20px rgba(0,140,255,.06);
+
+  backdrop-filter: blur(24px);
+
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+
+  transform: translate(-50%, -120%);
+}
 </style>
 </head>
 <body>
@@ -86,6 +101,7 @@ let globalClock = new THREE.Clock();
 let clickTime = 999;
 let clicked = false;
 let techLines = [];
+let scanRing;
 
 init();
 
@@ -99,11 +115,11 @@ function init() {
     antialias: true
   });
   renderer.setPixelRatio(dpr);
-  renderer.setSize(400, 400);
+  renderer.setSize(500, 500);
 
   scene = new THREE.Scene();
 
-  camera = new THREE.OrthographicCamera(-1.15, 1.15, 1.15, -1.15, 0.1, 10);
+  camera = new THREE.OrthographicCamera(-1.56, 1.56, 1.56, -1.56, 0.1, 10);
   camera.position.set(0, 0, 2.2);
 
   raycaster = new THREE.Raycaster();
@@ -121,15 +137,17 @@ function init() {
   controls.minPolarAngle = Math.PI / 2;
   controls.maxPolarAngle = Math.PI / 2;
 
-  canvas2D.width = 400;
-  canvas2D.height = 400;
+  canvas2D.width = 500;
+  canvas2D.height = 500;
 
   createHalo();
   createGlobe();
   createPointer();
   createTechLines();
+  createScanRing();
   addEvents();
   animate();
+  createOrbitRings();
 }
 
 function createHalo() {
@@ -283,6 +301,62 @@ function createPointer() {
   scene.add(pointer);
 }
 
+function createOrbitRings() {
+
+  const rings = [
+    { radius: 1.28, x: 0.3, y: 0.2 },
+    { radius: 1.42, x: 1.0, y: 0.6 },
+    { radius: 1.56, x: 0.6, y: 1.4 }
+  ];
+
+  rings.forEach(r => {
+
+    const curve = new THREE.EllipseCurve(
+      0, 0,
+      r.radius, r.radius,
+      0, Math.PI * 2
+    );
+
+    const points = curve.getPoints(220);
+
+    const geometry = new THREE.BufferGeometry().setFromPoints(
+      points.map(p => new THREE.Vector3(p.x, p.y, 0))
+    );
+
+    const material = new THREE.LineBasicMaterial({
+      color: 0x49dfff,
+      transparent: true,
+      opacity: 0.16
+    });
+
+    const ring = new THREE.LineLoop(geometry, material);
+
+    ring.rotation.x = r.x;
+    ring.rotation.y = r.y;
+
+    scene.add(ring);
+  });
+}
+
+function createScanRing() {
+
+  scanRing = new THREE.Mesh(
+
+    new THREE.RingGeometry(1.03, 1.06, 100),
+
+    new THREE.MeshBasicMaterial({
+      color: 0x53e6ff,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide
+    })
+  );
+
+  scanRing.rotation.x = Math.PI / 2;
+
+  scene.add(scanRing);
+}
+
 function createTechLines() {
   for (let i = 0; i < 42; i++) {
     const dir = new THREE.Vector3(
@@ -406,8 +480,8 @@ function updatePopup() {
 
   const pos = pointer.position.clone().project(camera);
 
-  const screenX = (pos.x * 0.5 + 0.5) * 400;
-  const screenY = (-pos.y * 0.5 + 0.5) * 400;
+  const screenX = (pos.x * 0.5 + 0.5) * 500;
+  const screenY = (-pos.y * 0.5 + 0.5) * 500;
 
   // 计算当前点击点纬度
   const lat = 90 - Math.acos(pointer.position.y) * 180 / Math.PI;
@@ -448,7 +522,12 @@ function animate() {
     line.scale.setScalar(pulse);
   });
 
-  ctx.clearRect(0, 0, 400, 400);
+  ctx.clearRect(0, 0, 500, 500);
+
+scanRing.rotation.z += 0.003;
+
+scanRing.material.opacity =
+  0.18 + Math.sin(t * 2.0) * 0.06;
 
   controls.update();
   updatePopup();
